@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>LEGEND DREAM</title>
+
+<style>
+body{font-family:Arial;margin:0;background:#f4f4f4;}
+h2{text-align:center;}
+
+input,select,button{padding:8px;margin:5px;}
+
+.section{
+margin:12px;
+padding:10px;
+background:white;
+border-radius:10px;
+}
+
+.section-header{
+background:#ddd;
+padding:12px;
+margin:10px;
+border-radius:8px;
+cursor:pointer;
+text-align:center;
+font-size:18px;
+}
+
+.icon{
+display:inline-block;
+font-weight:bold;
+font-size:22px;
+animation: float 2s infinite ease-in-out;
+}
+
+.upsc{color:#007bff;}
+.bpsc{color:#28a745;animation-delay:0.2s;}
+.testbook{color:#ff9800;animation-delay:0.4s;}
+
+@keyframes float{
+0%{transform:translateY(0);}
+50%{transform:translateY(-6px) scale(1.08);}
+100%{transform:translateY(0);}
+}
+
+.container{
+display:flex;
+flex-wrap:wrap;
+gap:10px;
+padding:10px;
+}
+
+.card{
+width:160px;
+background:#f9f9f9;
+padding:10px;
+border-radius:10px;
+text-align:center;
+position:relative;
+cursor:grab;
+}
+
+.card img{
+width:100%;
+height:100px;
+object-fit:cover;
+}
+
+.card a{
+display:block;
+background:blue;
+color:white;
+padding:5px;
+margin-top:5px;
+text-decoration:none;
+}
+
+.selectBox{
+position:absolute;
+top:5px;
+left:5px;
+transform:scale(1.2);
+}
+
+.dark{background:#121212;color:white;}
+.dark .section{background:#1e1e1e;}
+.dark .card{background:#2a2a2a;}
+
+.page{display:none;}
+</style>
+</head>
+
+<body>
+
+<h2>🏛 LEGEND DREAM 🎓</h2>
+
+<!-- CONTROLS -->
+<button onclick="toggleTheme()">🌙 Dark Mode</button>
+<button onclick="exportData()">📦 Export</button>
+<input type="file" onchange="importData(event)">
+<button onclick="deleteSelected()">🗑 Delete Selected</button>
+
+<hr>
+
+<!-- HOME -->
+<div id="home">
+
+<div class="section-header" onclick="openPage('upscPage')">
+<span class="icon upsc">UPSC</span>
+</div>
+
+<div class="section-header" onclick="openPage('bpscPage')">
+<span class="icon bpsc">BPSC</span>
+</div>
+
+<div class="section-header" onclick="openPage('testbookPage')">
+<span class="icon testbook">Testbook</span>
+</div>
+
+</div>
+
+<!-- INPUT -->
+<div id="controls">
+<select id="platform">
+<option value="upsc">UPSC</option>
+<option value="bpsc">BPSC</option>
+<option value="testbook">Testbook</option>
+</select>
+
+<input id="name" placeholder="Batch Name">
+<input id="link" placeholder="Batch Link">
+<input type="file" id="imageFile">
+
+<button onclick="addBatch()">➕ Add Batch</button>
+</div>
+
+<hr>
+
+<!-- PAGES -->
+<div id="upscPage" class="page">
+<button onclick="goBack()">⬅ Back</button>
+<h2>UPSC</h2>
+<div id="upscBox" class="container"></div>
+</div>
+
+<div id="bpscPage" class="page">
+<button onclick="goBack()">⬅ Back</button>
+<h2>BPSC</h2>
+<div id="bpscBox" class="container"></div>
+</div>
+
+<div id="testbookPage" class="page">
+<button onclick="goBack()">⬅ Back</button>
+<h2>Testbook</h2>
+<div id="testbookBox" class="container"></div>
+</div>
+
+<!-- EDIT MODAL -->
+<div id="editModal" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.6);justify-content:center;align-items:center;">
+<div style="background:white;padding:20px;border-radius:10px;width:300px;">
+<h3>Edit Batch</h3>
+<input id="editName" placeholder="Name"><br>
+<input id="editLink" placeholder="Link"><br>
+<input type="file" id="editImage"><br><br>
+<button onclick="saveEdit()">💾 Save</button>
+<button onclick="closeEdit()">❌ Cancel</button>
+</div>
+</div>
+
+<script>
+
+let currentCard=null;
+
+/* THEME */
+function toggleTheme(){
+document.body.classList.toggle("dark");
+}
+
+/* NAVIGATION */
+function openPage(id){
+document.getElementById("home").style.display="none";
+document.querySelectorAll(".page").forEach(p=>p.style.display="none");
+document.getElementById(id).style.display="block";
+}
+
+function goBack(){
+document.querySelectorAll(".page").forEach(p=>p.style.display="none");
+document.getElementById("home").style.display="block";
+}
+
+/* LOAD */
+window.onload=function(){
+["upscBox","bpscBox","testbookBox"].forEach(id=>{
+let d=localStorage.getItem(id);
+if(d) document.getElementById(id).innerHTML=d;
+});
+}
+
+/* IMAGE RESIZE */
+function resize(file,cb){
+let r=new FileReader();
+r.onload=e=>{
+let img=new Image();
+img.onload=()=>{
+let c=document.createElement("canvas");
+let x=c.getContext("2d");
+c.width=300;c.height=300;
+x.drawImage(img,0,0,300,300);
+cb(c.toDataURL("image/jpeg",0.8));
+}
+img.src=e.target.result;
+}
+r.readAsDataURL(file);
+}
+
+/* ADD */
+function addBatch(){
+
+let p=document.getElementById("platform").value+"Box";
+let n=document.getElementById("name").value;
+let l=document.getElementById("link").value;
+let f=document.getElementById("imageFile").files[0];
+
+if(!n||!l){alert("Fill data");return;}
+
+function create(img){
+
+let card=document.createElement("div");
+card.className="card";
+card.draggable=true;
+
+card.ondragstart=dragStart;
+card.ondragover=dragOver;
+card.ondrop=drop;
+
+card.ontouchstart=touchStart;
+card.ontouchmove=touchMove;
+card.ontouchend=touchEnd;
+
+card.innerHTML=`
+<input type="checkbox" class="selectBox">
+<img src="${img}">
+<h4 class="title">${n}</h4>
+<a href="${l}" target="_blank" class="link">Open</a>
+<button onclick="openEdit(this)">✏️ Edit</button>
+`;
+
+document.getElementById(p).appendChild(card);
+saveAll();
+}
+
+if(f) resize(f,create);
+else create("https://via.placeholder.com/300");
+}
+
+/* SAVE */
+function saveAll(){
+["upscBox","bpscBox","testbookBox"].forEach(id=>{
+localStorage.setItem(id,document.getElementById(id).innerHTML);
+});
+}
+
+/* DELETE */
+function deleteSelected(){
+["upscBox","bpscBox","testbookBox"].forEach(id=>{
+let box=document.getElementById(id);
+box.querySelectorAll(".card").forEach(c=>{
+if(c.querySelector(".selectBox").checked) c.remove();
+});
+saveAll();
+});
+}
+
+/* EXPORT */
+function exportData(){
+let data={
+upscBox:localStorage.getItem("upscBox"),
+bpscBox:localStorage.getItem("bpscBox"),
+testbookBox:localStorage.getItem("testbookBox")
+};
+let blob=new Blob([JSON.stringify(data)],{type:"application/json"});
+let a=document.createElement("a");
+a.href=URL.createObjectURL(blob);
+a.download="backup.json";
+a.click();
+}
+
+/* IMPORT */
+function importData(e){
+let r=new FileReader();
+r.onload=ev=>{
+let d=JSON.parse(ev.target.result);
+localStorage.setItem("upscBox",d.upscBox||"");
+localStorage.setItem("bpscBox",d.bpscBox||"");
+localStorage.setItem("testbookBox",d.testbookBox||"");
+location.reload();
+}
+r.readAsText(e.target.files[0]);
+}
+
+/* EDIT */
+function openEdit(btn){
+currentCard=btn.parentElement;
+
+document.getElementById("editName").value=currentCard.querySelector(".title").innerText;
+document.getElementById("editLink").value=currentCard.querySelector(".link").href;
+
+document.getElementById("editModal").style.display="flex";
+}
+
+function closeEdit(){
+document.getElementById("editModal").style.display="none";
+}
+
+function saveEdit(){
+
+let name=document.getElementById("editName").value;
+let link=document.getElementById("editLink").value;
+let file=document.getElementById("editImage").files[0];
+
+currentCard.querySelector(".title").innerText=name;
+currentCard.querySelector(".link").href=link;
+
+if(file){
+resize(file,img=>{
+currentCard.querySelector("img").src=img;
+saveAll();
+});
+}else{
+saveAll();
+}
+
+closeEdit();
+}
+
+/* DRAG DESKTOP */
+let dragged=null;
+
+function dragStart(e){
+dragged=e.currentTarget;
+}
+
+function dragOver(e){
+e.preventDefault();
+}
+
+function drop(e){
+e.preventDefault();
+let target=e.currentTarget;
+if(dragged && target!==dragged){
+target.parentNode.insertBefore(dragged,target);
+saveAll();
+}
+}
+
+/* TOUCH MOBILE */
+let touchItem=null;
+
+function touchStart(e){
+touchItem=e.currentTarget;
+touchItem.style.opacity="0.6";
+}
+
+function touchMove(e){
+e.preventDefault();
+let el=document.elementFromPoint(e.touches[0].clientX,e.touches[0].clientY);
+let target=el?.closest(".card");
+if(target) target.style.border="2px dashed blue";
+}
+
+function touchEnd(e){
+let el=document.elementFromPoint(e.changedTouches[0].clientX,e.changedTouches[0].clientY);
+let target=el?.closest(".card");
+
+if(target && touchItem && target!==touchItem){
+target.parentNode.insertBefore(touchItem,target);
+}
+
+document.querySelectorAll(".card").forEach(c=>{
+c.style.border="none";
+c.style.opacity="1";
+});
+
+saveAll();
+touchItem=null;
+}
+
+</script>
+
+</body>
+</html>
